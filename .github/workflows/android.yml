@@ -23,7 +23,7 @@ jobs:
           git clone --depth 1 --branch froyo-release "$H/platform/packages/apps/Contacts" c
           git clone --depth 1 --branch gingerbread-release "$H/platform/frameworks/ex" ex
           git clone --depth 1 --filter=blob:none --sparse --branch froyo-release "$H/platform/frameworks/base" fw
-          git -C fw sparse-checkout set core/java/android/pim/vcard core/java/com/google/android/collect core/java/android/provider/Telephony.java
+          git -C fw sparse-checkout set core/java/android/pim/vcard core/java/com/google/android/collect core/java/android/provider
           mkdir -p app/src/main/java app/src/stubs/java/android/{os,telephony,provider,net,content} app/src/stubs/java/com/android/internal/{telephony,widget}
           cp c/AndroidManifest.xml app/src/main/ && cp -rn c/src/* app/src/main/java/ && cp -rn ex/common/java/* app/src/main/java/ && cp -r c/res app/src/main/res
           printf 'package android.content;import android.os.*;public interface IContentService{boolean getMasterSyncAutomatically()throws RemoteException;boolean getSyncAutomatically(android.accounts.Account a,String p)throws RemoteException;class Stub{public static IContentService asInterface(IBinder o){return null;}}}\n' > app/src/stubs/java/android/content/IContentService.java
