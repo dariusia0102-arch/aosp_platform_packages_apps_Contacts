@@ -24,7 +24,7 @@ jobs:
           git clone --depth 1 --branch gingerbread-release "$H/platform/frameworks/ex" ex
           mkdir -p app/src/main/java app/src/stubs/java/android/{os,telephony,provider,net} app/src/stubs/java/com/android/internal/{telephony,widget}
           cp c/AndroidManifest.xml app/src/main/ && cp -rn c/src/* app/src/main/java/ && cp -rn ex/common/java/* app/src/main/java/ && cp -r c/res app/src/main/res
-          find app/src/main/res -name "*.xml" -exec sed -i 's|apk/res/com.android.contacts|apk/res-auto|g' {} +
+          find app/src/main/res -name "*.xml" -exec sed -i -E 's|apk/res/com.android.contacts|apk/res-auto|g; s/@\+(drawable|color|dimen|string|style|anim|array|bool|integer)\//@\1\//g' {} +
           sed -i -E 's/android:sharedUserId="[^"]+"//g; s/android:authorities="[^"]+"/android:authorities="com.android.contacts.froyo"/g; /<permission /,/\/>/d' app/src/main/AndroidManifest.xml
 
           printf 'package android.os;public class ServiceManager{public static IBinder getService(String n){return null;}}\n' > app/src/stubs/java/android/os/ServiceManager.java
