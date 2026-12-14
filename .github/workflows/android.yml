@@ -2,7 +2,7 @@ name: Build AOSP Froyo Dialer APK
 
 on:
   push:
-    branches: [ "aosp/android10-c2f2-release", "froyo-release", "main", "master" ]
+    branches: [ "aosp/android10-c2f2-release", "froyo-release", "main", "master", "qt-c2f2-release" ]
   workflow_dispatch:
 
 jobs:
@@ -21,28 +21,36 @@ jobs:
         run: |
           H=$(printf '%s://%s.%s' 'https' 'android' 'googlesource.com')
           git clone --depth 1 --branch froyo-release "$H/platform/packages/apps/Contacts" c
+          git clone --depth 1 --branch froyo-release "$H/platform/packages/apps/Phone" ph
           git clone --depth 1 --branch gingerbread-release "$H/platform/frameworks/ex" ex
           git clone --depth 1 --filter=blob:none --sparse --branch froyo-release "$H/platform/frameworks/base" fw
-          git -C fw sparse-checkout set core/java/android/pim/vcard core/java/com/google/android/collect core/java/android/provider
+          git -C fw sparse-checkout set core/java/android/pim/vcard core/java/com/google/android/collect core/java/android/provider core/java/android/annotation core/java/android/database/sqlite core/java/android/util core/java/com/android/internal/util core/java/com/android/internal/widget
           git -C fw checkout
-          mkdir -p app/src/main/java/android/{pim,provider} app/src/main/java/com/google/android app/src/stubs/java/android/{os,telephony,provider,net,content} app/src/stubs/java/com/android/internal/{telephony,widget}
+          mkdir -p app/src/main/java/android/{pim,provider,annotation,database/sqlite,util} app/src/main/java/com/google/android app/src/main/java/com/android/internal/{util,widget} app/src/main/java/com/android/phone app/src/stubs/java/android/{os,telephony,provider,net,content} app/src/stubs/java/com/android/internal/{telephony,policy}
           cp c/AndroidManifest.xml app/src/main/ && cp -rn c/src/* app/src/main/java/ && cp -rn ex/common/java/* app/src/main/java/ && cp -r c/res app/src/main/res
-          cp -r fw/core/java/android/pim/vcard app/src/main/java/android/pim/
-          cp -r fw/core/java/com/google/android/collect app/src/main/java/com/google/android/
+          cp -r fw/core/java/android/{pim/vcard,annotation} app/src/main/java/android/
           cp fw/core/java/android/provider/Telephony.java app/src/main/java/android/provider/
+          cp fw/core/java/android/database/sqlite/SqliteWrapper.java app/src/main/java/android/database/sqlite/
+          cp fw/core/java/android/util/CharsetUtils.java app/src/main/java/android/util/
+          cp fw/core/java/com/android/internal/util/ArrayUtils.java app/src/main/java/com/android/internal/util/
+          cp fw/core/java/com/android/internal/widget/ContactHeaderWidget.java app/src/main/java/com/android/internal/widget/
+          cp -r fw/core/java/com/google/android/collect app/src/main/java/com/google/android/
+          cp ph/src/com/android/phone/{CallLogAsync.java,HapticFeedback.java} app/src/main/java/com/android/phone/
 
           find app/src/main/res -name "*.xml" -exec sed -i -E 's|apk/res/com.android.contacts|apk/res-auto|g; s/@\+(drawable|color|dimen|string|style|anim|array|bool|integer)\//@\1\//g' {} +
           sed -i -E 's/android:sharedUserId="[^"]+"//g; s/android:authorities="[^"]+"/android:authorities="com.android.contacts.froyo"/g; /<permission /,/\/>/d' app/src/main/AndroidManifest.xml
 
           printf 'package android.os;public class ServiceManager{public static IBinder getService(String n){return null;}}\n' > app/src/stubs/java/android/os/ServiceManager.java
+          printf 'package android.content;import android.os.*;public interface IContentService{boolean getMasterSyncAutomatically()throws RemoteException;boolean getSyncAutomatically(android.accounts.Account a,String p)throws RemoteException;class Stub{public static IContentService asInterface(IBinder o){return null;}}}\n' > app/src/stubs/java/android/content/IContentService.java
+          printf 'package android.net;public class WebAddress{public WebAddress(String a){}public String toString(){return "";}}\n' > app/src/stubs/java/android/net/WebAddress.java
+          printf 'package com.android.internal.policy;import android.content.*;import android.view.*;public class PolicyManager{public static Window makeNewWindow(Context c){return new android.app.Dialog(c).getWindow();}}\n' > app/src/stubs/java/com/android/internal/policy/PolicyManager.java
           printf 'package com.android.internal.telephony;import android.os.*;public interface ITelephony{boolean endCall()throws RemoteException;void answerRingingCall()throws RemoteException;boolean isOffhook()throws RemoteException;boolean isRinging()throws RemoteException;boolean isIdle()throws RemoteException;boolean isRadioOn()throws RemoteException;boolean showCallScreenWithDialpad(boolean s)throws RemoteException;void cancelMissedCallsNotification()throws RemoteException;boolean handlePinMmi(String d)throws RemoteException;class Stub{public static ITelephony asInterface(IBinder o){return null;}}}\n' > app/src/stubs/java/com/android/internal/telephony/ITelephony.java
           printf 'package com.android.internal.telephony;public class CallerInfo{public String name,phoneNumber,phoneLabel,cnapName;public long person_id;public boolean contactExists;public int numberType;}\n' > app/src/stubs/java/com/android/internal/telephony/CallerInfo.java
-          printf 'package com.android.internal.widget;import android.content.*;import android.util.*;import android.widget.*;public class SlidingDrawer extends android.widget.SlidingDrawer{public SlidingDrawer(Context c,AttributeSet a){super(c,a);}public SlidingDrawer(Context c,AttributeSet a,int d){super(c,a,d);}}\n' > app/src/stubs/java/com/android/internal/widget/SlidingDrawer.java
 
           printf "include(':app')\n" > settings.gradle
           printf "buildscript { repositories { google(); mavenCentral() }; dependencies { classpath('com.android.tools.build:gradle:7.4.2') } }\nallprojects { repositories { google(); mavenCentral() } }\n" > build.gradle
           printf "apply plugin: 'com.android.application'\n" > app/build.gradle
-          printf "android {\n  namespace = 'com.android.contacts'\n  compileSdk = 15\n  sourceSets { main { java.srcDirs = ['src/main/java', 'src/stubs/java'] } }\n  defaultConfig { applicationId = 'com.android.contacts.froyo'; minSdk = 14; targetSdk = 22; versionCode = 1; versionName = '2.2-froyo' }\n  compileOptions { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }\n  lint { abortOnError = false; checkReleaseBuilds = false }\n}\n" >> app/build.gradle
+          printf "android {\n  namespace = 'com.android.contacts'\n  compileSdk = 15\n  sourceSets { main { java.srcDirs = ['src/main/java', 'src/stubs/java'] } }\n  defaultConfig { applicationId = 'com.android.contacts.froyo'; minSdk = 14; targetSdk = 22; versionCode = 1; versionName = '2.2-froyo' }\n  compileOptions { sourceCompatibility = JavaVersion.VERSION_1_8; targetCompatibility = JavaVersion.VERSION_1_8 }\n  lint { abortOnError = false; checkReleaseBuilds = false }\n}\ndependencies { implementation('commons-codec:commons-codec:1.15') }\n" >> app/build.gradle
           gradle assembleDebug --stacktrace && cp app/build/outputs/apk/debug/app-debug.apk AOSP-Dialer-Froyo.apk
       - uses: actions/upload-artifact@v4
         with:
