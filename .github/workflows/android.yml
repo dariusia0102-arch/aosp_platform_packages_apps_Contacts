@@ -93,6 +93,7 @@ jobs:
             }
           }
           EOF
+          sed -i 's/Color\.HSBtoColor(i \* invCount, mSaturation, mBrightness)/Color.HSVToColor(new float[]{i * invCount * 360f, mSaturation, mBrightness})/' app/src/main/java/com/android/wallpaper/polarclock/PolarClockWallpaper.java
 
           printf "include(':app')\n" > settings.gradle
           printf "buildscript { repositories { google(); mavenCentral() }; dependencies { classpath('com.android.tools.build:gradle:7.4.2') } }\nallprojects { repositories { google(); mavenCentral() } }\n" > build.gradle
